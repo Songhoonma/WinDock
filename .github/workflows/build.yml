@@ -13,14 +13,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Compile with swiftc
+      - name: Compile with swiftc (arm64 + x86_64)
         run: |
-          swiftc -O -target x86_64-apple-macos13.0 -framework Cocoa \
-            -F Frameworks -framework Sparkle \
-            -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
-            -o /tmp/WinDock AppDelegate.swift main.swift
+          for ARCH in arm64 x86_64; do
+            swiftc -O -target $ARCH-apple-macos13.0 -framework Cocoa \
+              -F Frameworks -framework Sparkle \
+              -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
+              -o /tmp/WinDock-$ARCH AppDelegate.swift main.swift
+          done
+          lipo -create -output /tmp/WinDock /tmp/WinDock-arm64 /tmp/WinDock-x86_64
 
       - name: Verify binary
         run: |
           file /tmp/WinDock
-          test -x /tmp/WinDock && echo "✅ Build succeeded"
+          test -x /tmp/WinDock
+          lipo /tmp/WinDock -verify_arch arm64
+          lipo /tmp/WinDock -verify_arch x86_64
+          echo "✅ Universal build succeeded"

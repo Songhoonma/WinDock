@@ -41,15 +41,22 @@ mkdir -p "$FRAMEWORKS_DIR"
 # Sparkle 자동 업데이트 프레임워크를 번들에 임베드 (repo에 벤더링됨).
 cp -R Frameworks/Sparkle.framework "$FRAMEWORKS_DIR/Sparkle.framework"
 
-echo "[1/5] Compiling Swift..."
-swiftc \
-    -O \
-    -target x86_64-apple-macos13.0 \
-    -framework Cocoa \
-    -F "$FRAMEWORKS_DIR" -framework Sparkle \
-    -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
-    -o "$EXEC" \
-    AppDelegate.swift main.swift
+echo "[1/5] Compiling Swift (universal: arm64 + x86_64)..."
+# Build each architecture, then merge with lipo so the app runs natively on
+# Apple silicon (Intel-only apps will not open in macOS 28).
+for ARCH in arm64 x86_64; do
+    swiftc \
+        -O \
+        -target "$ARCH-apple-macos13.0" \
+        -framework Cocoa \
+        -F "$FRAMEWORKS_DIR" -framework Sparkle \
+        -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
+        -o "$BUILD_DIR/$APP_NAME-$ARCH" \
+        AppDelegate.swift main.swift
+done
+lipo -create -output "$EXEC" "$BUILD_DIR/$APP_NAME-arm64" "$BUILD_DIR/$APP_NAME-x86_64"
+rm -f "$BUILD_DIR/$APP_NAME-arm64" "$BUILD_DIR/$APP_NAME-x86_64"
+lipo -archs "$EXEC"
 
 echo "[2/5] Bundling Info.plist + app icon..."
 cp Info.plist "$APP_BUNDLE/Contents/Info.plist"
